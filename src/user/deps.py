@@ -1,51 +1,73 @@
-from typing import Optional, Annotated, Tuple
+from typing import Annotated
+
 import jwt
-from fastapi import Header, Request, status, Depends, HTTPException
-from src.user.token import SECRET_KEY, ALGORITHM
-from src.user.model import User, UserType
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+
 from database import get_db
+from src.user.model import User
+from src.user.token import ALGORITHM, SECRET_KEY
 
-
-def authenticated(request: Request):
-    try:
-        access_token = request.headers.get('Authorization')
-        jwt.encode(access_token, SECRET_KEY, algorithm=ALGORITHM)
-        return True
-    except jwt.ExpiredSignatureError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token expired")
-
-    except jwt.InvalidTokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+# Swagger JWT authentication support
+security = HTTPBearer(auto_error=False)
 
 
 def _authenticated_user(
-        authorization: str = Header(), db: Session = Depends(get_db)
-)->Tuple[User, Session]:
+    credentials: HTTPAuthorizationCredentials | None = Depends(security),
+    db: Session = Depends(get_db),
+) -> tuple[User, Session]:
+
+    # Check whether Authorization token is provided
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authorization token is required",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Extract JWT token
+    token = credentials.credentials
+
     try:
-        access_token = authorization
-        user = None
-        if access_token:
-            payload = jwt.decode(
-                access_token.split("")[1], SECRET_KEY, algorithms=ALGORITHM
-            )
-            user_id = payload.get("id")
-            if not user_id:
-                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
-
-            user = db.query(User).filter(User.id == user_id).first()
-            if not user_id:
-                raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid User")
-
-        else:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authorization not found")
-
-        return user, db
+        # Decode and validate JWT token
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
 
     except jwt.ExpiredSignatureError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token expired")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token expired",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
     except jwt.InvalidTokenError:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Extract username from JWT payload
+    username = payload.get("sub")
+
+    if not username:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token: username missing",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Fetch authenticated user from database
+    user = db.query(User).filter(User.username == username).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+        )
+
+    return user, db
 
 
-authenticated_user = Annotated[Tuple[User, Session], Depends(_authenticated_user)]
+# Reusable authentication dependency
+authenticated_user = Annotated[tuple[User, Session], Depends(_authenticated_user)]

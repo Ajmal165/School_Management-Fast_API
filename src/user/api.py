@@ -5,7 +5,6 @@ from src.user import model, schemas
 from src.user.helper.password import hash_password, verify_password
 from src.user.token import create_access_token, create_refresh_token
 
-
 Router = APIRouter(prefix="/user", tags=["User"])
 
 

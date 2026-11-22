@@ -1,7 +1,6 @@
 import re
 from datetime import date
 from enum import Enum
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
@@ -23,7 +22,9 @@ class User(BaseModel):
     lastname: str
     username: str
     email: EmailStr
-    user_type: UserType
+    user_type: UserType = Field(
+        ..., description="Select one user type: admin, student, or teacher"
+    )
     password: str = Field(
         min_length=8,
         description="At least 8 characters, including uppercase, lowercase, a number, and a special character",
@@ -70,7 +71,7 @@ class ShowUser(BaseModel):
 
 
 class TokenData(BaseModel):
-    email: Optional[EmailStr] = None
+    email: EmailStr | None = None
 
 
 class UserInDB(BaseModel):

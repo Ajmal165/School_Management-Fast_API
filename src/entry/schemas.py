@@ -1,5 +1,7 @@
-from pydantic import BaseModel
 from datetime import date
+
+from pydantic import BaseModel
+
 
 class Entry(BaseModel):
     name: str
@@ -8,6 +10,5 @@ class Entry(BaseModel):
     submission_date: date
     competition_id: int
 
-
     class Config:
-        from_attribute =True
+        from_attribute = True

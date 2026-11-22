@@ -1,7 +1,7 @@
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
+from sqlalchemy.orm import relationship
 
 from database import Base
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey
-from sqlalchemy.orm import relationship
 
 
 class Competition(Base):
@@ -14,8 +14,8 @@ class Competition(Base):
     end_date = Column(DateTime)
     prize = Column(Boolean)
     # Foreign key to User
-    user_id = Column(Integer,ForeignKey("user.id"))
+    user_id = Column(Integer, ForeignKey("user.id"))
     # Competition belongs to one User (creator)
-    creator = relationship("User",back_populates="competitions")
+    creator = relationship("User", back_populates="competitions")
     # One Competition can have multiple Entries
-    entries = relationship("Entry",back_populates="competition")
+    entries = relationship("Entry", back_populates="competition")

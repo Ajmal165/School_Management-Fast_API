@@ -1,7 +1,9 @@
-from database import Base
-from sqlalchemy import Integer, String, Date, Column
-from sqlalchemy.orm import relationship
 from enum import Enum
+
+from sqlalchemy import Column, Date, Integer, String
+from sqlalchemy.orm import relationship
+
+from database import Base
 
 
 class UserType(Enum):
@@ -20,8 +22,8 @@ class User(Base):
     email = Column(String)
     password = Column(String)
     birthdate = Column(Date)
-    user_type = Column(String,default=UserType.STUDENT.value,nullable=False)
+    user_type = Column(String, default=UserType.STUDENT.value, nullable=False)
     # One User can have multiple Entries
-    entries = relationship("Entry",back_populates="creator")
+    entries = relationship("Entry", back_populates="creator")
     # One User can create multiple Competitions
-    competitions = relationship("Competition",back_populates="creator")
+    competitions = relationship("Competition", back_populates="creator")

@@ -1,16 +1,13 @@
 from logging.config import fileConfig
 
 from sqlalchemy import create_engine, pool
+
 from alembic import context
 
 # Import database configuration
-from database import Base, DATABASE_URL
+from database import DATABASE_URL, Base
 
 # Import all models so Alembic can detect tables
-from src.competition import model as competition_model
-from src.entry import model as entry_model
-from src.user import model as user_model
-
 
 # Alembic Config object
 config = context.config
@@ -28,6 +25,7 @@ target_metadata = Base.metadata
 # --------------------------------------------------
 # OFFLINE MIGRATION
 # --------------------------------------------------
+
 
 def run_migrations_offline() -> None:
     """
@@ -53,6 +51,7 @@ def run_migrations_offline() -> None:
 # ONLINE MIGRATION
 # --------------------------------------------------
 
+
 def run_migrations_online() -> None:
     """
     Run migrations in online mode.
@@ -67,7 +66,6 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-
         context.configure(
             connection=connection,
             target_metadata=target_metadata,
