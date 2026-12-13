@@ -1,3 +1,4 @@
+
 from enum import Enum
 
 from sqlalchemy import Column, Date, Integer, String
@@ -22,8 +23,10 @@ class User(Base):
     email = Column(String)
     password = Column(String)
     birthdate = Column(Date)
-    user_type = Column(String, default=UserType.STUDENT.value, nullable=False)
+    user_type = Column(String,default=UserType.STUDENT.value,nullable=False)
     # One User can have multiple Entries
     entries = relationship("Entry", back_populates="creator")
     # One User can create multiple Competitions
     competitions = relationship("Competition", back_populates="creator")
+    courses_taught = relationship("Course", back_populates="teacher")
+    enrollments = relationship("Enrollment", back_populates="student")

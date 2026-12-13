@@ -72,6 +72,7 @@ def test_login_success(db, monkeypatch):
         lastname="User",
         user_type="student",
         password="hashed-password",
+        id=1,
     )
     db.query.return_value.filter.return_value.first.return_value = user
 
@@ -90,6 +91,8 @@ def test_login_success(db, monkeypatch):
         "access_token": "access-token",
         "refresh_token": "refresh-token",
         "token_type": "Bearer",
+        "user_type": "student",
+        "id": 1,
     }
 
 

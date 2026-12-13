@@ -1,4 +1,4 @@
-from fastapi import HTTPException, status
+from fastapi import Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from src.user.deps import authenticated_user
@@ -38,3 +38,7 @@ def student_auth(user_db: authenticated_user) -> tuple[User, Session]:
     if user.user_type != "student":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Permission Denied")
     return user, db
+
+
+teacher_dep = Depends(teachers_admin)
+student_dep = Depends(student_admin)

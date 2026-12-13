@@ -1,179 +1,161 @@
-# School Management FastAPI
+# School Management System
 
-A FastAPI-based backend for managing school users, competitions, and student submissions. This project is designed to support role-based access for students and teachers, making it suitable for a small academic management system or competition portal.
+A full-stack school management application built with a **FastAPI + PostgreSQL** backend and a **React + TypeScript + Vite** frontend (`North Hall`). It supports role-based workflows for **students**, **teachers**, and **admins** across user authentication, courses, enrollment, attendance, competitions, and student entries.
 
-## Overview
-
-This repository provides a REST API for a school management system with the following features:
-
-- User registration and login
-- JWT authentication and token generation
-- Role-based access control for students, teachers, and admin users
-- Competition creation and management
-- Student entry submissions for competitions
-- SQLAlchemy database models and schemas
+---
 
 ## Features
 
-- FastAPI REST API
-- SQLAlchemy ORM
-- Password hashing using Passlib and bcrypt
-- JWT-based authorization
-- Pydantic request validation
-- Modular project structure
-- Competition and entry tracking
+- **Authentication & Role-Based Access (`src/user/`)**
+  - User registration and login with `bcrypt` password hashing
+  - JWT access and refresh tokens (`PyJWT`) with automatic token refresh in the frontend
+  - Roles: `student`, `teacher`, and `admin`
+- **Courses & Enrollment (`src/course/`)**
+  - Teachers and admins can create, edit, and delete courses with unique uppercase course codes
+  - Students can enroll in and leave courses
+- **Attendance Tracking (`src/attendance/`)**
+  - Course teachers and admins can mark bulk `present` / `absent` attendance per date for enrolled students
+  - Students can view their own attendance records; teachers/admins can review course rosters by date
+- **Competitions & Entries (`src/competition/`, `src/entry/`)**
+  - Teachers and admins can create, update, and delete competitions with start/end dates and prize flags
+  - Students (and admins) can submit, edit, and delete competition entries within the active competition date window
+  - Role-scoped entry visibility (`admin` sees all, `teacher` sees entries for their competitions, `student` sees their own)
+
+---
 
 ## Tech Stack
 
-- Python
-- FastAPI
-- SQLAlchemy
-- PostgreSQL / SQLite compatible setup
-- JWT Authentication
-- Passlib + bcrypt
-- Pydantic
+- **Backend:** Python 3.11+, FastAPI, SQLAlchemy, PostgreSQL (`psycopg`), Pydantic, PyJWT, bcrypt, Alembic, Uvicorn
+- **Frontend:** React 18, TypeScript, Vite 6, React Router DOM 6
+- **Quality & Testing:** `pytest`, `ruff` (CI via `.github/workflows/ruff.yml`)
+
+---
 
 ## Project Structure
 
-```bash
-School-management-FastApi/
-├── .gitignore
-├── README.md
-├── alembic
-├── database.py
-├── main.py
-├── requirements.txt
-├── seessiolocal.py
+```text
+school_management/
+├── .github/workflows/ruff.yml   # Ruff lint & format CI workflow
+├── alembic/                     # Database migrations
+├── frontend/                    # React + TypeScript + Vite web app
+│   ├── src/
+│   │   ├── components/          # Layout & UI primitives
+│   │   ├── pages/               # Dashboard, Auth, Courses, Competitions, Entries, Profile
+│   │   ├── api.ts               # Fetch wrapper with Bearer auth & refresh flow
+│   │   ├── auth.tsx             # AuthContext & RequireAuth guard
+│   │   ├── App.tsx              # Client-side routes
+│   │   └── types.ts             # Shared TypeScript types & helpers
+│   ├── package.json
+│   └── vite.config.ts           # Dev server & backend API proxy
 ├── src/
-│   ├── competition/
-│   │   ├── api.py
-│   │   ├── model.py
-│   │   ├── permission.py
-│   │   └── schemas.py
-│   ├── entry/
-│   │   ├── api.py
-│   │   ├── model.py
-│   │   └── schemas.py
-│   └── user/
-│       ├── api.py
-│       ├── deps.py
-│       ├── model.py
-│       ├── schemas.py
-│       ├── token.py
-│       └── __init__.py
-└── .idea/
+│   ├── attendance/              # Attendance model, schemas, and API router
+│   ├── competition/             # Competition model, schemas, permissions, and API router
+│   ├── course/                  # Course & Enrollment models, schemas, and API router
+│   ├── entry/                   # Competition Entry model, schemas, and API router
+│   └── user/                    # User model, schemas, JWT helpers, dependencies, and API router
+├── tests/                       # Pytest test suite
+├── alembic.ini
+├── database.py                  # SQLAlchemy engine & session dependency
+├── env_loader.py                # Loads project-root .env
+├── main.py                      # FastAPI app, CORS, table creation, and router wiring
+├── pyproject.toml               # Ruff configuration
+└── requirements.txt             # Python dependencies
 ```
 
-## Installation
+---
 
-1. Clone the repository:
+## Local Setup & Running the App
+
+Run the full application locally using **two terminals**.
+
+### 1. Start PostgreSQL & Configure `.env`
+
+1. Ensure PostgreSQL is running locally on `localhost:5432` and create the database:
+   ```bash
+   createdb school_db
+   ```
+2. Create or update `.env` in the repository root (`.env` is ignored by `.gitignore`). Generate a `SECRET_KEY` with:
+   ```bash
+   python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+   ```
+   Example `.env`:
+   ```env
+   DB_ENGINE=postgresql
+   DB_NAME=school_db
+   DB_USERNAME=ajmal4619
+   DB_PASSWORD=your_db_password
+   DB_HOST=localhost
+   DB_PORT=5432
+   SECRET_KEY=your_generated_secret_key
+   DEBUG=false
+   ```
+
+### 2. Terminal 1 — Backend (FastAPI)
+
+From the repository root:
 
 ```bash
-git clone https://github.com/Ajmal165/School_Management-Fast_API.git
-cd School_Management-Fast_API
+python3 -m venv .venv
+source .venv/bin/activate        # macOS/Linux
+# .venv\Scripts\activate         # Windows
+
+python -m pip install -r requirements.txt
+uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-2. Create a virtual environment:
+`main.py` creates any missing tables from the SQLAlchemy model metadata on startup.
 
-```bash
-python -m venv venv
-source venv/bin/activate   # macOS/Linux
-# venv\Scripts\activate   # Windows
-```
-
-3. Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-## Database Configuration
-
-The project uses SQLAlchemy with a PostgreSQL-compatible database URL configured in `database.py`.
-
-Example:
-
-```python
-DATABASE_URL = "postgresql://username:password@localhost:5432/school_db"
-```
-
-Update this value according to your local or production database settings.
-
-## Run the Application
-
-```bash
-uvicorn main:app --reload
-```
-
-Then open:
-
+Verify the backend:
+- Health check: `http://127.0.0.1:8000/health`
 - Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
 
-## API Modules
+### 3. Terminal 2 — Frontend (React + Vite)
 
-### User APIs
+```bash
+cd frontend
+npm install
+npm run dev -- --host 127.0.0.1
+```
 
-- `POST /register` - Register a new user
-- `POST /login` - Login a user and get tokens
-- `GET /show/{id}` - Fetch user details by ID
+Open **`http://127.0.0.1:5173`** in your browser.
 
-### Competition APIs
+- Client-side routes (`/register`, `/login`, `/courses`, `/competitions`, `/entries`, `/profile`) are handled by React Router (`frontend/src/App.tsx`).
+- API calls (`/user/`, `/competition/`, `/entry/`, `/course/`, `/attendance/`, `/health`) are proxied to `http://127.0.0.1:8000` by `frontend/vite.config.ts`.
 
-- `POST /competition/` - Add a competition
-- `GET /competition/` - Get all competitions
-- `GET /competition/{id}` - Get one competition
-- `PUT /competition/{id}` - Update competition details
-- `DELETE /competition/{id}` - Delete a competition
+---
 
-### Entry APIs
+## Security Caution
 
-- `POST /entry/` - Submit a competition entry
-- `GET /entry/` - Get all entries
-- `GET /entry/{id}` - Get specific entry
-- `PUT /entry/{id}` - Update entry
-- `DELETE /entry/{id}` - Delete entry
+> **Local-only warning:** The public registration page (`/register`) and `POST /user/register` currently allow selecting the `admin` role without server-side restriction. Use this configuration **only for local development** until admin creation is restricted on the backend.
 
-## Role-Based Access
+---
 
-The project includes permission checks for different user roles:
+## API Overview
 
-- `student`
-- `teacher`
-- `admin`
+| Module | Endpoints |
+| :--- | :--- |
+| **Health** | `GET /`, `GET /health` |
+| **Users (`/user`)** | `POST /user/register`, `POST /user/login`, `POST /user/refresh`, `GET /user/me`, `GET /user/show/{id}` |
+| **Courses (`/course`)** | `POST /course/`, `GET /course/`, `GET /course/{id}`, `PUT /course/{id}`, `DELETE /course/{id}`, `POST /course/{id}/enroll`, `DELETE /course/{id}/enroll` |
+| **Attendance (`/attendance`)** | `POST /attendance/`, `GET /attendance/me`, `GET /attendance/course/{course_id}` |
+| **Competitions (`/competition`)** | `POST /competition/`, `GET /competition/`, `GET /competition/{id}`, `PUT /competition/{id}`, `DELETE /competition/{id}` |
+| **Entries (`/entry`)** | `POST /entry/`, `GET /entry/`, `GET /entry/{id}`, `PUT /entry/{id}`, `DELETE /entry/{id}` |
 
-These checks restrict actions so only authorized users can access specific routes.
+---
 
-## Example Workflow
+## Tests & Checks
 
-1. Register a new user
-2. Login to get JWT tokens
-3. Create a competition as a teacher/admin
-4. Students submit entries
-5. View or manage data through REST endpoints
-
-## Future Improvements
-
-- Admin dashboard management
-- Attendance tracking
-- Course and classroom modules
-- Better validation and error handling
-- Frontend integration
-- Pagination and search filters
-
-## License
-
-This project is intended for learning and educational use. Review security and deployment settings before using it in production.
-
-## Contributing
-
-Contributions are welcome. To contribute:
-
-1. Fork the repository
-2. Create your feature branch
-3. Commit your changes
-4. Open a pull request
-
-## Repository
-
-- GitHub: https://github.com/Ajmal165/School_Management-Fast_API
+- **Backend unit tests:**
+  ```bash
+  pytest
+  ```
+- **Backend lint & format check:**
+  ```bash
+  ruff check .
+  ruff format --check .
+  ```
+- **Frontend type-check & production build:**
+  ```bash
+  cd frontend
+  npm run build
+  ```

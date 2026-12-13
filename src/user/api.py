@@ -1,38 +1,41 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+import jwt
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.orm import Session
-from database import get_db
+
 from src.user import model, schemas
+from src.user.deps import authenticated_user, db_dep
 from src.user.helper.password import hash_password, verify_password
-from src.user.token import create_access_token, create_refresh_token
+from src.user.token import create_access_token, create_refresh_token, decode_token
 
 Router = APIRouter(prefix="/user", tags=["User"])
 
 
+def _claims(user: model.User) -> dict:
+    return {
+        "sub": user.username,
+        "id": user.id,
+        "email": user.email,
+        "username": user.username,
+        "user_type": user.user_type,
+    }
+
+
 @Router.post("/register")
-def create_user(
-    request: schemas.User,
-    db: Session = Depends(get_db),
-):
+def create_user(request: schemas.User, db: Session = db_dep):
     existing_mail = (
-        db.query(model.User)
-        .filter(model.User.email == request.email)
-        .first()
+        db.query(model.User).filter(model.User.email == request.email).first()
     )
     if existing_mail:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Email already registered",
+            status_code=status.HTTP_409_CONFLICT, detail="Email already registered"
         )
 
     existing_username = (
-        db.query(model.User)
-        .filter(model.User.username == request.username)
-        .first()
+        db.query(model.User).filter(model.User.username == request.username).first()
     )
     if existing_username:
         raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Username already registered",
+            status_code=status.HTTP_409_CONFLICT, detail="Username already registered"
         )
 
     user = model.User(
@@ -53,46 +56,56 @@ def create_user(
 
 
 @Router.post("/login")
-def verify_user(
-    request: schemas.Login,
-    db: Session = Depends(get_db),
-):
-    user = db.query(model.User).filter(
-        model.User.email == request.email
-    ).first()
-
+def verify_user(request: schemas.Login, db: Session = db_dep):
+    user = db.query(model.User).filter(model.User.email == request.email).first()
     if not user or not verify_password(request.password, user.password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
-
-    token_data = {
-        "sub": user.username,
-        "email": user.email,
-        "username": user.username,
-        "user_type": user.user_type,
-    }
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     return {
-        "name": f"{user.firstname} {user.lastname}",
+        "name": user.firstname + " " + user.lastname,
         "email": user.email,
-        "access_token": create_access_token(token_data),
-        "refresh_token": create_refresh_token(token_data),
+        "access_token": create_access_token(_claims(user)),
+        "refresh_token": create_refresh_token(_claims(user)),
+        "token_type": "Bearer",
+        "user_type": user.user_type,
+        "id": user.id,
+    }
+
+
+@Router.post("/refresh")
+def refresh_session(request: schemas.Refresh, db: Session = db_dep):
+    try:
+        payload = decode_token(request.refresh_token)
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expired") from None
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Invalid token") from None
+
+    if payload.get("type") != "refresh":
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    user = db.query(model.User).filter(model.User.id == payload.get("id")).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    return {
+        "access_token": create_access_token(_claims(user)),
         "token_type": "Bearer",
     }
 
 
-@Router.post("/show/{id}", response_model=schemas.ShowUser)
-def show_user(
-    id: int,
-    db: Session = Depends(get_db),
-):
+@Router.get("/me", response_model=schemas.ShowUser)
+def current_user(user_db: authenticated_user):
+    user, _db = user_db
+    return user
+
+
+@Router.get("/show/{id}", response_model=schemas.ShowUser)
+def show_user(id: int, db: Session = db_dep):
     user = db.query(model.User).filter(model.User.id == id).first()
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="This user is not exists",
+            status_code=status.HTTP_404_NOT_FOUND, detail="This user is not exists"
         )
 
     return user

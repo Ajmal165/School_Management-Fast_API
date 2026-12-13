@@ -1,6 +1,7 @@
+
 from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.engine import URL
-from sqlalchemy.orm import declarative_base, sessionmaker
 
 from env_loader import env
 
@@ -26,7 +27,11 @@ DATABASE_URL = URL.create(
 engine = create_engine(DATABASE_URL)
 
 # Create database session
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
 
 # Create Base
 Base = declarative_base()
@@ -39,6 +44,8 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
 
 
 # from sqlalchemy import create_engine
