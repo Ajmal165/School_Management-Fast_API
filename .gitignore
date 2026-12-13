@@ -9,6 +9,10 @@ venv/
 env/
 .venv/
 
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
 # Environment variables and secrets
 .env
 .env.*
