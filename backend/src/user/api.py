@@ -22,6 +22,12 @@ def _claims(user: model.User) -> dict:
 
 @Router.post("/register")
 def create_user(request: schemas.User, db: Session = db_dep):
+    if request.user_type == schemas.UserType.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin registration is disabled",
+        )
+
     existing_mail = (
         db.query(model.User).filter(model.User.email == request.email).first()
     )
@@ -105,7 +111,7 @@ def show_user(id: int, db: Session = db_dep):
     user = db.query(model.User).filter(model.User.id == id).first()
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="This user is not exists"
+            status_code=status.HTTP_404_NOT_FOUND, detail="This user does not exist"
         )
 
     return user
